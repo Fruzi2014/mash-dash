@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Маш Даш</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif;
+    -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{background:#0a0a14;color:#fff;overflow:hidden;height:100%;position:fixed;width:100%;
+    touch-action:none;overscroll-behavior:none}
+  #app{position:relative;width:100vw;height:100vh;height:100dvh}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  .screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 30%,#1a1a3a,#07070f);z-index:10;padding:20px;overflow:auto;
+    -webkit-overflow-scrolling:touch}
+  .screen.active{display:flex}
+  h1{font-size:clamp(28px,9vw,72px);letter-spacing:3px;text-transform:uppercase;
+    background:linear-gradient(90deg,#00e5ff,#ff00e5,#ffe500);-webkit-background-clip:text;
+    background-clip:text;color:transparent;text-shadow:0 0 40px rgba(0,229,255,.4);margin-bottom:10px;
+    text-align:center}
+  h2{font-size:clamp(18px,5vw,24px);margin-bottom:16px;color:#9ad;text-align:center}
+  .sub{color:#778;margin-bottom:20px;font-size:clamp(12px,3.5vw,14px);text-align:center;max-width:90vw}
+  button{background:linear-gradient(135deg,#00e5ff,#0077ff);border:none;color:#fff;
+    padding:14px 24px;font-size:clamp(13px,4vw,16px);border-radius:10px;cursor:pointer;margin:5px;
+    font-weight:600;transition:.15s;box-shadow:0 4px 20px rgba(0,229,255,.3);
+    text-transform:uppercase;letter-spacing:1px;min-height:48px;touch-action:manipulation}
+  button:hover{transform:translateY(-2px);box-shadow:0 6px 28px rgba(0,229,255,.6)}
+  button:active{transform:translateY(1px);background:linear-gradient(135deg,#33ecff,#0088ff)}
+  button.alt{background:linear-gradient(135deg,#ff00e5,#a000ff);box-shadow:0 4px 20px rgba(255,0,229,.3)}
+  button.gray{background:linear-gradient(135deg,#444,#222);box-shadow:none}
+  input{background:#151525;border:2px solid #2a2a45;color:#fff;padding:12px 16px;border-radius:8px;
+    font-size:16px;width:min(280px,85vw);margin:6px;outline:none;transition:.2s;min-height:48px}
+  input:focus{border-color:#00e5ff;box-shadow:0 0 15px rgba(0,229,255,.3)}
+  .row{display:flex;flex-wrap:wrap;justify-content:center;max-width:760px;width:100%}
+  .card{background:#12121f;border:1px solid #2a2a45;border-radius:12px;padding:16px;margin:6px;
+    min-width:150px;flex:1 1 150px;max-width:200px;text-align:center;transition:.2s;cursor:pointer;
+    touch-action:manipulation}
+  .card:hover,.card:active{border-color:#00e5ff;transform:translateY(-3px)}
+  .card .lvl{font-size:clamp(15px,4vw,18px);font-weight:700;color:#00e5ff;margin-bottom:6px}
+  .card .meta{font-size:11px;color:#889;margin-top:4px}
+  .card .best{font-size:12px;color:#ffe500;margin-top:6px}
+  .tag{display:inline-block;background:#00e5ff22;color:#00e5ff;font-size:10px;padding:2px 7px;
+    border-radius:6px;margin-left:4px;vertical-align:middle}
+  .err{color:#ff4466;font-size:13px;margin-top:8px;min-height:18px;text-align:center}
+  .hud{position:absolute;top:calc(10px + env(safe-area-inset-top));left:12px;z-index:5;
+    font-size:clamp(11px,3vw,14px);color:#889;text-shadow:0 0 8px #000;pointer-events:none;line-height:1.5}
+  .hud b{color:#00e5ff}
+  .topbar{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:6;
+    display:flex;gap:6px}
+  .topbar button{padding:10px 14px;font-size:16px;margin:0;min-height:44px;min-width:44px}
+  #editorBar{position:absolute;top:0;left:0;right:0;background:#12121fcc;border-bottom:1px solid #2a2a45;
+    padding:8px;display:none;gap:6px;align-items:center;z-index:6;flex-wrap:wrap;backdrop-filter:blur(8px);
+    padding-top:calc(8px + env(safe-area-inset-top))}
+  #editorBar.active{display:flex}
+  #editorBar button{padding:8px 12px;font-size:12px;margin:0;min-height:40px}
+  #editorBar .sel{background:#ffe500;color:#000;box-shadow:0 0 15px #ffe50080}
+  .mpList{background:#12121f;border:1px solid #2a2a45;border-radius:10px;padding:12px;
+    max-height:280px;overflow:auto;width:min(600px,92vw);margin-top:10px;-webkit-overflow-scrolling:touch}
+  .mpItem{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;
+    border-bottom:1px solid #22223a;font-size:14px}
+  .mpItem:last-child{border-bottom:none}
+  .mpItem .nm{color:#00e5ff;font-weight:600}
+  .mpItem .pr{color:#ffe500;font-size:12px}
+  .dead,.win{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;background:#000a;z-index:4;backdrop-filter:blur(3px);padding:20px}
+  .dead h3{font-size:clamp(26px,7vw,36px);color:#ff4466;text-shadow:0 0 20px #ff4466;margin-bottom:8px;text-align:center}
+  .win h3{font-size:clamp(26px,7vw,36px);color:#ffe500;text-shadow:0 0 20px #ffe500;margin-bottom:8px;text-align:center}
+  .dead p,.win p{color:#889;margin-bottom:16px;text-align:center}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="cv"></canvas>
+
+  <div class="screen active" id="scrReg">
+    <h1>Маш Даш</h1>
+    <p class="sub">Раннер · 4 уровня · Редактор · Мультиплеер</p>
+    <h2>Регистрация</h2>
+    <input id="inName" placeholder="Ник или имя" maxlength="16" autocomplete="off" autocapitalize="off">
+    <input id="inCode" placeholder="Код (4-8 цифр)" maxlength="8" inputmode="numeric" autocomplete="off">
+    <div class="row"><button id="btnReg">Войти / Создать</button></div>
+    <div class="err" id="regErr"></div>
+  </div>
+
+  <div class="screen" id="scrMenu">
+    <h1>Маш Даш</h1>
+    <p class="sub" id="welcome"></p>
+    <div class="row" id="lvlCards"></div>
+    <div class="row" style="margin-top:14px">
+      <button class="alt" id="btnMP">🌐 Мультиплеер</button>
+      <button id="btnEd">🛠 Редактор</button>
+      <button class="gray" id="btnOut">Выйти</button>
+    </div>
+    <p class="sub" style="margin-top:12px;font-size:11px">
+      Пробел / клик / тап — прыжок. Удерживай для серии прыжков.
+    </p>
+  </div>
+
+  <div class="screen" id="scrMP">
+    <h2>🌐 Мультиплеер — Уровень 4</h2>
+    <p class="sub">Все игроки бегут один уровень. Лучший процент — в таблице.</p>
+    <div class="mpList" id="mpList"></div>
+    <div class="row" style="margin-top:14px">
+      <button id="btnMPPlay">▶ Играть</button>
+      <button class="gray" id="btnMPBack">← Назад</button>
+    </div>
+  </div>
+
+  <div class="screen" id="scrEd" style="justify-content:flex-start;padding-top:80px">
+    <div id="editorBar">
+      <button data-tool="block" class="sel">Блок</button>
+      <button data-tool="spike">Шип</button>
+      <button data-tool="coin">Монета</button>
+      <button data-tool="erase">Ластик</button>
+      <button id="edPlay" class="alt">▶ Тест</button>
+      <button id="edClear" class="gray">Очистить</button>
+      <button id="edBack" class="gray">← Меню</button>
+    </div>
+    <h2 id="edTitle" style="margin-top:10px">Редактор</h2>
+    <p class="sub" style="font-size:12px">Тап — поставить объект. Два пальца / правая кнопка — удалить. Колёсико — прокрутка.</p>
+    <p class="sub" id="edInfo" style="color:#ffe500;font-size:13px;margin-top:6px"></p>
+  </div>
+
+  <div class="hud hidden" id="hud">
+    <div>Уровень: <b id="hudLvl">1</b></div>
+    <div>Попытка: <b id="hudTry">1</b></div>
+    <div>Прогресс: <b id="hudProg">0%</b></div>
+    <div>Монеты: <b id="hudCoins">0</b></div>
+    <div id="hudMP" class="hidden" style="color:#ffe500;font-size:11px"></div>
+  </div>
+  <div class="topbar hidden" id="topbar">
+    <button class="gray" id="btnPause">⏸</button>
+  </div>
+
+  <div class="dead hidden" id="deadScreen">
+    <h3>💥 Разбился!</h3>
+    <p id="deadInfo"></p>
+    <div class="row">
+      <button id="btnRetry">↻ Заново</button>
+      <button class="gray" id="btnToMenu">Меню</button>
+    </div>
+  </div>
+
+  <div class="win hidden" id="winScreen">
+    <h3>🏆 Уровень пройден!</h3>
+    <p id="winInfo"></p>
+    <div class="row">
+      <button id="btnNext">Следующий</button>
+      <button class="gray" id="btnWinMenu">Меню</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* ============ ХРАНИЛИЩЕ ============ */
+const LS = { users:'md_users_v1', best:'md_best_v1', custom:'md_custom_v1', session:'md_session_v1', mp:'md_mp_v1' };
+const DB = {
+  get(k,d){ try{ const v = localStorage.getItem(k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+
+/* ============ АККАУНТЫ ============ */
+let users   = DB.get(LS.users, {});
+let bests   = DB.get(LS.best, {});
+let session = DB.get(LS.session, null);
+
+function saveUsers(){ DB.set(LS.users, users); }
+function saveBests(){ DB.set(LS.best, bests); }
+
+function registerOrLogin(name, code){
+  name = name.trim(); code = code.trim();
+  if(name.length < 2) return {ok:false, msg:'Ник минимум 2 символа'};
+  if(!/^\d{4,8}$/.test(code)) return {ok:false, msg:'Код — 4-8 цифр'};
+  const key = name.toLowerCase();
+  if(users[key]){
+    if(users[key].code !== code) return {ok:false, msg:'Неверный код для этого ника'};
+    return {ok:true, msg:'С возвращением, '+name+'!', name};
+  }
+  users[key] = {code, created:Date.now(), display:name};
+  saveUsers();
+  if(!bests[key]) bests[key] = {};
+  saveBests();
+  return {ok:true, msg:'Аккаунт создан: '+name, name};
+}
+function currentKey(){ return session ? session.name.toLowerCase() : null; }
+function currentName(){ return session ? (users[currentKey()]?.display || session.name) : 'Гость'; }
+
+/* ============ УРОВНИ ============ */
+function buildLevel1(){
+  const o=[]; let x=14;
+  for(let i=0;i<6;i++){ o.push({x, y:0, t:'spike'}); x+=7; }
+  o.push({x:30,y:0,t:'block'},{x:31,y:0,t:'block'},{x:32,y:0,t:'block'});
+  o.push({x:45,y:0,t:'block'},{x:46,y:0,t:'block'});
+  o.push({x:60,y:0,t:'block'},{x:61,y:0,t:'block'},{x:62,y:0,t:'block'});
+  o.push({x:20,y:3,t:'coin'},{x:40,y:3,t:'coin'},{x:55,y:4,t:'coin'});
+  o.push({x:46,y:1,t:'spike'});
+  return o.sort((a,b)=>a.x-b.x);
+}
+function buildLevel2(){
+  const o=[]; let x=16;
+  for(let i=0;i<10;i++){
+    o.push({x, y:0, t:'spike'});
+    if(i%2===0) o.push({x:x+1,y:0,t:'spike'});
+    x+=6;
+  }
+  for(let i=0;i<4;i++){
+    const bx = 40 + i*14;
+    o.push({x:bx,y:0,t:'block'},{x:bx+1,y:0,t:'block'},{x:bx+2,y:0,t:'block'});
+    o.push({x:bx+1,y:1,t:'spike'});
+  }
+  o.push({x:25,y:3,t:'coin'},{x:50,y:4,t:'coin'},{x:75,y:3,t:'coin'});
+  return o.sort((a,b)=>a.x-b.x);
+}
+function buildLevel3(){
+  const o=[];
+  for(let i=0;i<8;i++) o.push({x:18+i, y:i, t:'block'});
+  for(let i=0;i<12;i++) o.push({x:30+i, y:0, t:'spike'});
+  for(let p=0;p<5;p++){
+    const bx = 48 + p*10;
+    for(let k=0;k<3;k++) o.push({x:bx+k, y:2+(p%2), t:'block'});
+  }
+  for(let i=0;i<8;i++) o.push({x:100+i*2, y:0, t:'spike'});
+  o.push({x:26,y:5,t:'coin'},{x:52,y:6,t:'coin'},{x:80,y:5,t:'coin'});
+  return o.sort((a,b)=>a.x-b.x);
+}
+function buildLevel4(){
+  const o=[];
+  for(let i=0;i<20;i++){
+    o.push({x:16+i, y:0, t:'spike'});
+    if(i%2===0) o.push({x:16+i, y:1, t:'spike'});
+  }
+  for(let p=0;p<6;p++){
+    const bx = 44 + p*9;
+    for(let k=0;k<2;k++) o.push({x:bx+k, y:0, t:'block'});
+    o.push({x:bx, y:1, t:'spike'});
+  }
+  for(let p=0;p<4;p++){
+    const bx = 100 + p*8;
+    for(let k=0;k<3;k++) o.push({x:bx+k, y:2+p, t:'block'});
+  }
+  for(let i=0;i<18;i++) o.push({x:135+i*2, y:0, t:'spike'});
+  o.push({x:25,y:4,t:'coin'},{x:55,y:3,t:'coin'},{x:85,y:5,t:'coin'},{x:120,y:6,t:'coin'});
+  return o.sort((a,b)=>a.x-b.x);
+}
+
+const BASE_LEVELS = [
+  { id:'lvl1', name:'Разминка',   diff:'Легко',   speed:1.0,  color:'#00e5ff', objs:buildLevel1() },
+  { id:'lvl2', name:'Волна',      diff:'Средне',  speed:1.15, color:'#ff00e5', objs:buildLevel2() },
+  { id:'lvl3', name:'Лабиринт',   diff:'Сложно',  speed:1.3,  color:'#ffe500', objs:buildLevel3() },
+  { id:'lvl4', name:'Финал (MP)', diff:'Хардкор', speed:1.45, color:'#00ff88', objs:buildLevel4() }
+];
+let LEVELS = BASE_LEVELS.slice();
+
+/* ============ КОНСТАНТЫ ============ */
+const CELL = 40;
+const GRAV = 0.9;
+const JUMP_V = -13.5;
+const PSIZE = 34;
+const GROUND_CELLS = 3;
+
+/* ============ CANVAS ============ */
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  cv.width = Math.floor(W * DPR);
+  cv.height = Math.floor(H * DPR);
+  cv.style.width = W + 'px';
+  cv.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', ()=>setTimeout(resize, 100));
+resize();
+
+/* ============ СОСТОЯНИЕ ============ */
+const Game = {
+  mode:'menu',
+  levelIndex:0, level:null, objs:[],
+  player:{x:0,y:0,prevY:0,vy:0,onGround:true,rot:0},
+  camX:0, speed:1,
+  attempt:1, coins:0, progress:0,
+  lastTime:0, paused:false,
+  isMP:false, mpPlayers:[],
+  customObjs:[], editorTool:'block', editorScroll:0,
+  _lastAttempt:1
+};
+let jumpHeld = false;
+
+/* ============ УПРАВЛЕНИЕ (ПК + ТЕЛЕФОН) ============ */
+function pressJump(){
+  jumpHeld = true;
+  if(Game.mode==='play' && Game.player.onGround) doJump();
+}
+function releaseJump(){ jumpHeld = false; }
+
+// Клавиатура
+window.addEventListener('keydown', e=>{
+  if(e.code==='Space' || e.code==='ArrowUp' || e.code==='KeyW'){
+    e.preventDefault();
+    if(!jumpHeld) pressJump();
+  }
+  if(e.code==='Escape'){ if(Game.mode==='play') pauseGame(); }
+});
+window.addEventListener('keyup', e=>{
+  if(e.code==='Space' || e.code==='ArrowUp' || e.code==='KeyW'){ e.preventDefault(); releaseJump(); }
+});
+
+// Мышь / тач на canvas
+cv.addEventListener('pointerdown', e=>{
+  if(Game.mode==='editor'){ handleEditorClick(e, e.button===2); return; }
+  if(Game.mode==='play'){
+    e.preventDefault();
+    pressJump();
+  }
+}, {passive:false});
+cv.addEventListener('pointerup', e=>{
+  if(Game.mode==='play'){ e.preventDefault(); releaseJump(); }
+}, {passive:false});
+cv.addEventListener('pointercancel', ()=>{ releaseJump(); });
+cv.addEventListener('contextmenu', e=>{
+  if(Game.mode==='editor'){ e.preventDefault(); }
+});
+
+// Колесо (редактор)
+cv.addEventListener('wheel', e=>{
+  if(Game.mode==='editor'){
+    e.preventDefault();
+    Game.editorScroll += Math.sign(e.deltaY) * 2 * CELL;
+    if(Game.editorScroll < 0) Game.editorScroll = 0;
+    updateEditorInfo();
+  }
+}, {passive:false});
+
+// Блокировка скролла на экранах
+document.querySelectorAll('.screen').forEach(s=>{
+  s.addEventListener('touchmove', e=>{
+    if(!s.classList.contains('scrollable')) e.preventDefault();
+  }, {passive:false});
+});
+
+function doJump(){ Game.player.vy = JUMP_V; Game.player.onGround = false; }
+
+/* ============ ЭКРАНЫ ============ */
+const screens = {
+  reg:  document.getElementById('scrReg'),
+  menu: document.getElementById('scrMenu'),
+  mp:   document.getElementById('scrMP'),
+  ed:   document.getElementById('scrEd')
+};
+function showScreen(name){
+  Object.values(screens).forEach(s=>s.classList.remove('active'));
+  if(name && screens[name]) screens[name].classList.add('active');
+}
+
+/* ============ РЕГИСТРАЦИЯ ============ */
+document.getElementById('btnReg').onclick = ()=>{
+  const name = document.getElementById('inName').value;
+  const code = document.getElementById('inCode').value;
+  const res = registerOrLogin(name, code);
+  const err = document.getElementById('regErr');
+  if(!res.ok){ err.textContent = res.msg; return; }
+  err.textContent = '';
+  session = {name: res.name};
+  DB.set(LS.session, session);
+  openMenu();
+};
+document.getElementById('inCode').addEventListener('keydown', e=>{
+  if(e.key==='Enter') document.getElementById('btnReg').click();
+});
+document.getElementById('inName').addEventListener('keydown', e=>{
+  if(e.key==='Enter') document.getElementById('inCode').focus();
+});
+
+/* ============ МЕНЮ ============ */
+function openMenu(){
+  showScreen('menu');
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('topbar').classList.add('hidden');
+  document.getElementById('deadScreen').classList.add('hidden');
+  document.getElementById('winScreen').classList.add('hidden');
+  document.getElementById('editorBar').classList.remove('active');
+  Game.mode = 'menu';
+  LEVELS = BASE_LEVELS.slice();
+  document.getElementById('welcome').textContent = 'Привет, ' + currentName() + '!';
+  buildLevelCards();
+}
+
+function buildLevelCards(){
+  const cont = document.getElementById('lvlCards');
+  cont.innerHTML = '';
+  const key = currentKey();
+  LEVELS.forEach((lvl, i)=>{
+    const card = document.createElement('div');
+    card.className = 'card';
+    const best = key ? ((bests[key]||{})[lvl.id] || 0) : 0;
+    const star = best >= 100 ? ' ⭐' : '';
+    const mp = i === 3 ? ' <span class="tag">MP</span>' : '';
+    card.innerHTML = `
+      <div class="lvl" style="color:${lvl.color}">${i+1}. ${lvl.name}${mp}</div>
+      <div class="meta">${lvl.diff} · ${lvl.speed}x</div>
+      <div class="best">Рекорд: ${best}%${star}</div>
+    `;
+    card.onclick = ()=> startLevel(i, false);
+    cont.appendChild(card);
+  });
+}
+
+document.getElementById('btnOut').onclick = ()=>{
+  session = null;
+  DB.set(LS.session, null);
+  showScreen('reg');
+  document.getElementById('inName').value = '';
+  document.getElementById('inCode').value = '';
+  document.getElementById('regErr').textContent = '';
+};
+
+/* ============ МУЛЬТИПЛЕЕР ============ */
+function loadMPPlayers(){
+  const saved = DB.get(LS.mp, {});
+  const names = Object.keys(saved);
+  const players = names.slice(0, 8).map(n=>({
+    name: n,
+    x: 180,                    // старт позади игрока
+    y: 0, vy: 0,
+    speedFactor: 0.9 + Math.random()*0.25,
+    timer: 15 + Math.random()*40,
+    progress: 0,
+    best: saved[n].best || 0
+  }));
+  const bots = ['Бот_Коля','Бот_Маша','Бот_Дэн'];
+  bots.forEach(b=>{
+    if(players.length < 8 && !players.find(p=>p.name===b)){
+      players.push({
+        name:b, x:180, y:0, vy:0,
+        speedFactor: 0.9 + Math.random()*0.25,
+        timer: 15 + Math.random()*40,
+        progress:0, best:0
+      });
+    }
+  });
+  return players;
+}
+function saveMPResult(progress){
+  const saved = DB.get(LS.mp, {});
+  const name = currentName();
+  if(!saved[name]) saved[name] = {best:0, plays:0};
+  saved[name].plays++;
+  if(progress > saved[name].best) saved[name].best = progress;
+  DB.set(LS.mp, saved);
+}
+function renderMPList(){
+  const list = document.getElementById('mpList');
+  const saved = DB.get(LS.mp, {});
+  const entries = Object.entries(saved).sort((a,b)=>b[1].best - a[1].best);
+  if(entries.length === 0){
+    list.innerHTML = '<div style="color:#667;padding:10px;text-align:center">Пока никто не играл. Будь первым!</div>';
+    return;
+  }
+  list.innerHTML = entries.map(([n,d],i)=>`
+    <div class="mpItem">
+      <span class="nm">${i+1}. ${n}</span>
+      <span class="pr">${d.best}% · ${d.plays} игр</span>
+    </div>
+  `).join('');
+}
+document.getElementById('btnMP').onclick = ()=>{ showScreen('mp'); renderMPList(); };
+document.getElementById('btnMPBack').onclick = ()=> openMenu();
+document.getElementById('btnMPPlay').onclick = ()=> startLevel(3, true);
+
+/* ============ РЕДАКТОР ============ */
+let customLevel = DB.get(LS.custom, {objs:[], name:'Мой уровень'});
+
+document.getElementById('btnEd').onclick = ()=>{
+  showScreen('ed');
+  document.getElementById('editorBar').classList.add('active');
+  Game.mode = 'editor';
+  Game.customObjs = JSON.parse(JSON.stringify(customLevel.objs || []));
+  Game.editorScroll = 0;
+  document.querySelectorAll('#editorBar button[data-tool]').forEach(b=>b.classList.remove('sel'));
+  document.querySelector('#editorBar button[data-tool="block"]').classList.add('sel');
+  Game.editorTool = 'block';
+  updateEditorInfo();
+};
+document.getElementById('edBack').onclick = ()=>{
+  document.getElementById('editorBar').classList.remove('active');
+  saveCustom();
+  openMenu();
+};
+document.getElementById('edClear').onclick = ()=>{
+  if(confirm('Очистить все объекты?')){
+    Game.customObjs = [];
+    updateEditorInfo();
+  }
+};
+document.getElementById('edPlay').onclick = ()=>{
+  if(Game.customObjs.length === 0){ alert('Сначала поставь объекты!'); return; }
+  saveCustom();
+  const customLvl = {
+    id:'custom', name:'Мой уровень', diff:'Свой', speed:1.1, color:'#ffaa00',
+    objs: JSON.parse(JSON.stringify(Game.customObjs))
+  };
+  LEVELS = BASE_LEVELS.concat([customLvl]);
+  startLevel(LEVELS.length - 1, false);
+};
+document.querySelectorAll('#editorBar button[data-tool]').forEach(btn=>{
+  btn.onclick = ()=>{
+    Game.editorTool = btn.dataset.tool;
+    document.querySelectorAll('#editorBar button[data-tool]').forEach(b=>b.classList.remove('sel'));
+    btn.classList.add('sel');
+  };
+});
+
+function saveCustom(){
+  customLevel.objs = JSON.parse(JSON.stringify(Game.customObjs));
+  DB.set(LS.custom, customLevel);
+}
+function updateEditorInfo(){
+  document.getElementById('edInfo').textContent =
+    `Объектов: ${Game.customObjs.length} · Прокрутка: ${(Game.editorScroll/CELL).toFixed(1)}`;
+}
+
+function handleEditorClick(e, isRight){
+  const rect = cv.getBoundingClientRect();
+  const mx = e.clientX - rect.left + Game.editorScroll;
+  const my = e.clientY - rect.top;
+  const gx = Math.floor(mx / CELL);
+  const groundY = H - GROUND_CELLS * CELL;
+  const gy = Math.floor((groundY - my) / CELL);
+  if(gy < 0 || gy > 10 || gx < 0) return;
+
+  const tool = isRight ? 'erase' : Game.editorTool;
+  const idx = Game.customObjs.findIndex(o=>o.x===gx && o.y===gy);
+
+  if(tool === 'erase'){
+    if(idx >= 0) Game.customObjs.splice(idx, 1);
+  } else {
+    if(idx >= 0) Game.customObjs.splice(idx, 1);
+    Game.customObjs.push({x:gx, y:gy, t:tool});
+  }
+  Game.customObjs.sort((a,b)=>a.x-b.x);
+  updateEditorInfo();
+}
+
+function renderEditor(){
+  const groundY = H - GROUND_CELLS * CELL;
+  ctx.fillStyle = '#0a0a1a';
+  ctx.fillRect(0,0,W,H);
+
+  // сетка
+  ctx.strokeStyle = '#22223a';
+  ctx.lineWidth = 1;
+  const offX = -(Game.editorScroll % CELL);
+  for(let x = offX; x < W; x += CELL){
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for(let y = groundY; y > 0; y -= CELL){
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+
+  // пол
+  ctx.fillStyle = '#14142a';
+  ctx.fillRect(0, groundY, W, H-groundY);
+  ctx.strokeStyle = '#ffaa00';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(W, groundY); ctx.stroke();
+
+  // объекты
+  ctx.save();
+  ctx.translate(-Game.editorScroll, 0);
+  for(const o of Game.customObjs){
+    const x = o.x * CELL;
+    const y = groundY - (o.y + 1) * CELL;
+    if(x + CELL < Game.editorScroll - 100 || x > Game.editorScroll + W + 100) continue;
+    if(o.t === 'block'){
+      ctx.fillStyle = '#1e1e3a';
+      ctx.fillRect(x, y, CELL, CELL);
+      ctx.strokeStyle = '#ffaa00';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x+1, y+1, CELL-2, CELL-2);
+    } else if(o.t === 'spike'){
+      ctx.beginPath();
+      ctx.moveTo(x + CELL/2, y);
+      ctx.lineTo(x + CELL - 2, y + CELL);
+      ctx.lineTo(x + 2, y + CELL);
+      ctx.closePath();
+      ctx.fillStyle = '#ff2255'; ctx.fill();
+      ctx.strokeStyle = '#ff6688'; ctx.lineWidth = 2; ctx.stroke();
+    } else if(o.t === 'coin'){
+      const cx = x + CELL/2, cy = y + CELL/2;
+      ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI*2);
+      ctx.fillStyle = '#ffe500'; ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/* ============ ЗАПУСК УРОВНЯ ============ */
+function startLevel(idx, isMP){
+  Game.levelIndex = idx;
+  Game.level = LEVELS[idx];
+  Game.objs = JSON.parse(JSON.stringify(Game.level.objs)).map(o=>({...o, taken:false}));
+  Game.speed = Game.level.speed;
+  Game.player = {x:0, y:0, prevY:0, vy:0, onGround:true, rot:0};
+  Game.camX = 0;
+  Game.attempt = 1;
+  Game._lastAttempt = 1;
+  Game.coins = 0;
+  Game.progress = 0;
+  Game.paused = false;
+  Game.isMP = isMP;
+  Game.mode = 'play';
+  Game.lastTime = performance.now();
+
+  if(isMP){
+    Game.mpPlayers = loadMPPlayers();
+    document.getElementById('hudMP').classList.remove('hidden');
+  } else {
+    Game.mpPlayers = [];
+    document.getElementById('hudMP').classList.add('hidden');
+  }
+
+  document.getElementById('editorBar').classList.remove('active');
+  showScreen(null);
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('topbar').classList.remove('hidden');
+  document.getElementById('deadScreen').classList.add('hidden');
+  document.getElementById('winScreen').classList.add('hidden');
+  document.getElementById('btnPause').textContent = '⏸';
+  document.getElementById('hudLvl').textContent = (idx+1) + '. ' + Game.level.name;
+  updateHUD();
+}
+
+document.getElementById('btnRetry').onclick = ()=>{
+  document.getElementById('deadScreen').classList.add('hidden');
+  const wasMP = Game.isMP;
+  const idx = Game.levelIndex;
+  startLevel(idx, wasMP);
+  Game.attempt = Game._lastAttempt + 1;
+  document.getElementById('hudTry').textContent = Game.attempt;
+};
+document.getElementById('btnToMenu').onclick = ()=>{ document.getElementById('deadScreen').classList.add('hidden'); openMenu(); };
+document.getElementById('btnNext').onclick = ()=>{
+  document.getElementById('winScreen').classList.add('hidden');
+  const next = Game.levelIndex + 1;
+  if(next < LEVELS.length) startLevel(next, false);
+  else openMenu();
+};
+document.getElementById('btnWinMenu').onclick = ()=>{ document.getElementById('winScreen').classList.add('hidden'); openMenu(); };
+document.getElementById('btnPause').onclick = ()=>{ pauseGame(); };
+
+function pauseGame(){
+  Game.paused = !Game.paused;
+  document.getElementById('btnPause').textContent = Game.paused ? '▶' : '⏸';
+  if(!Game.paused){ Game.lastTime = performance.now(); }
+}
+
+/* ============ ЦИКЛ ============ */
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt = Math.min((now - Game.lastTime) / 16.6667, 3);
+  Game.lastTime = now;
+  if(Game.mode==='play' && !Game.paused){ update(dt); }
+  render();
+}
+
+function update(dt){
+  const p = Game.player;
+  const moveX = Game.speed * 6 * dt;
+  p.x += moveX;
+  Game.camX = p.x - Math.min(180, W*0.25);
+
+  p.prevY = p.y;
+  p.vy += GRAV * dt;
+  p.y -= p.vy * dt;
+
+  // Пол
+  if(p.y < 0){ p.y = 0; p.vy = 0; }
+
+  // Блоки — посадка сверху (через предыдущую позицию)
+  let onBlock = false;
+  for(const o of Game.objs){
+    if(o.t !== 'block') continue;
+    const bx = o.x * CELL;
+    const bTop = (o.y + 1) * CELL;
+    if(p.x + PSIZE > bx && p.x < bx + CELL){
+      // падаем сверху и пересекаем верхнюю грань
+      if(p.vy >= 0 && p.prevY >= bTop - 2 && p.y <= bTop && p.y > bTop - 16){
+        p.y = bTop; p.vy = 0; onBlock = true;
+      }
+    }
+  }
+  p.onGround = (p.y < 0.5) || onBlock;
+
+  // Автопрыжок при удержании
+  if(jumpHeld && p.onGround) doJump();
+
+  // Вращение
+  if(!p.onGround) p.rot += 0.25 * dt; else p.rot = 0;
+
+  // Коллизии
+  const px = p.x, py = p.y, pw = PSIZE, ph = PSIZE;
+  for(const o of Game.objs){
+    const ox = o.x * CELL, oy = o.y * CELL;
+    if(o.t === 'spike'){
+      const sx = ox + 8, sy = oy + 8, sw = CELL - 16, sh = CELL - 8;
+      if(rectOverlap(px+4, py+4, pw-8, ph-8, sx, sy, sw, sh)){ die(); return; }
+    } else if(o.t === 'block'){
+      if(rectOverlap(px+2, py+2, pw-4, ph-4, ox, oy, CELL, CELL)){
+        const onTop = Math.abs(p.y - (oy + CELL)) < 10 && p.vy >= 0;
+        if(!onTop){ die(); return; }
+      }
+    } else if(o.t === 'coin' && !o.taken){
+      if(rectOverlap(px, py, pw, ph, ox+6, oy+6, CELL-12, CELL-12)){
+        o.taken = true;
+        Game.coins++;
+      }
+    }
+  }
+
+  const maxX = maxLevelX();
+  Game.progress = Math.min(100, Math.floor((p.x / Math.max(maxX, 1)) * 100));
+  if(p.x >= maxX){ winLevel(); return; }
+
+  if(Game.isMP){
+    for(const mp of Game.mpPlayers){
+      mp.x += Game.speed * 6 * mp.speedFactor * dt;
+      mp.timer -= dt;
+      if(mp.timer <= 0){
+        if(Math.random() < 0.04) mp.vy = JUMP_V;
+        mp.timer = 20 + Math.random()*30;
+      }
+      if(mp.vy !== 0){
+        mp.y -= mp.vy * dt;
+        mp.vy += GRAV * dt;
+        if(mp.y < 0){ mp.y = 0; mp.vy = 0; }
+      }
+      mp.progress = Math.min(100, Math.floor((mp.x / Math.max(maxX,1)) * 100));
+    }
+    updateMPHUD();
+  }
+
+  updateHUD();
+}
+
+function maxLevelX(){
+  let m = 0;
+  for(const o of Game.objs){ if(o.x > m) m = o.x; }
+  return (m + 6) * CELL;
+}
+function rectOverlap(x1,y1,w1,h1,x2,y2,w2,h2){
+  return x1 < x2+w2 && x1+w1 > x2 && y1 < y2+h2 && y1+h1 > y2;
+}
+
+function die(){
+  Game.mode = 'dead';
+  Game._lastAttempt = Game.attempt;
+  const key = currentKey();
+  if(key){
+    if(!bests[key]) bests[key] = {};
+    const lvlId = Game.level.id;
+    if((bests[key][lvlId]||0) < Game.progress){
+      bests[key][lvlId] = Game.progress;
+      saveBests();
+    }
+  }
+  if(Game.isMP) saveMPResult(Game.progress);
+  document.getElementById('deadInfo').textContent =
+    `Прогресс: ${Game.progress}% · Попытка ${Game.attempt} · Монет: ${Game.coins}`;
+  document.getElementById('deadScreen').classList.remove('hidden');
+}
+
+function winLevel(){
+  Game.mode = 'win';
+  const key = currentKey();
+  if(key){
+    if(!bests[key]) bests[key] = {};
+    bests[key][Game.level.id] = 100;
+    saveBests();
+  }
+  if(Game.isMP) saveMPResult(100);
+  document.getElementById('winInfo').textContent =
+    `Уровень "${Game.level.name}" пройден! Монет: ${Game.coins}`;
+  document.getElementById('winScreen').classList.remove('hidden');
+}
+
+/* ============ HUD ============ */
+function updateHUD(){
+  document.getElementById('hudTry').textContent = Game.attempt;
+  document.getElementById('hudProg').textContent = Game.progress + '%';
+  document.getElementById('hudCoins').textContent = Game.coins;
+}
+function updateMPHUD(){
+  const sorted = [...Game.mpPlayers].sort((a,b)=>b.progress - a.progress);
+  const top3 = sorted.slice(0,3).map((p,i)=>`${i+1}.${p.name} ${p.progress}%`).join(' · ');
+  document.getElementById('hudMP').textContent = '👥 ' + top3;
+}
+
+/* ============ РЕНДЕР ============ */
+function render(){
+  ctx.clearRect(0,0,W,H);
+  const grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0, '#0a0a1a');
+  grad.addColorStop(1, '#050510');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0,W,H);
+
+  if(Game.mode==='editor'){ renderEditor(); return; }
+  if(!Game.level || Game.mode==='menu' || Game.mode==='mp') return;
+
+  const groundY = H - GROUND_CELLS * CELL;
+  const lvlColor = Game.level.color;
+
+  // Звёзды
+  for(let i=0;i<60;i++){
+    const sx = ((i*137.5 - Game.camX*0.15) % (W+100) + W+100) % (W+100) - 50;
+    const sy = (i*73.1) % (H*0.7);
+    ctx.fillStyle = `rgba(255,255,255,${0.15 + (i%5)*0.1})`;
+    ctx.fillRect(sx, sy, 2, 2);
+  }
+
+  // Пол
+  ctx.fillStyle = '#14142a';
+  ctx.fillRect(0, groundY, W, H-groundY);
+  ctx.strokeStyle = lvlColor;
+  ctx.lineWidth = 3;
+  ctx.globalAlpha = 0.7;
+  ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(W, groundY); ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  ctx.strokeStyle = '#22223a';
+  ctx.lineWidth = 1;
+  const offX = -(Game.camX % CELL);
+  for(let x = offX; x < W; x += CELL){
+    ctx.beginPath(); ctx.moveTo(x, groundY); ctx.lineTo(x, H); ctx.stroke();
+  }
+
+  ctx.save();
+  ctx.translate(-Game.camX, 0);
+
+  for(const o of Game.objs){
+    const x = o.x * CELL;
+    const y = groundY - (o.y + 1) * CELL;
+    if(x + CELL < Game.camX - 100 || x > Game.camX + W + 100) continue;
+
+    if(o.t === 'block'){
+      ctx.fillStyle = '#1e1e3a';
+      ctx.fillRect(x, y, CELL, CELL);
+      ctx.strokeStyle = lvlColor;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x+1, y+1, CELL-2, CELL-2);
+      ctx.fillStyle = lvlColor + '22';
+      ctx.fillRect(x, y, CELL, 6);
+    } else if(o.t === 'spike'){
+      ctx.beginPath();
+      ctx.moveTo(x + CELL/2, y);
+      ctx.lineTo(x + CELL - 2, y + CELL);
+      ctx.lineTo(x + 2, y + CELL);
+      ctx.closePath();
+      ctx.fillStyle = '#ff2255'; ctx.fill();
+      ctx.strokeStyle = '#ff6688'; ctx.lineWidth = 2; ctx.stroke();
+    } else if(o.t === 'coin' && !o.taken){
+      const cx = x + CELL/2, cy = y + CELL/2;
+      const t = performance.now()/200;
+      ctx.beginPath(); ctx.arc(cx, cy, 12 + Math.sin(t)*2, 0, Math.PI*2);
+      ctx.fillStyle = '#ffe500'; ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    }
+  }
+
+  if(Game.isMP){
+    for(const mp of Game.mpPlayers){
+      const mx = mp.x;
+      const my = groundY - (mp.y + 1) * CELL;
+      ctx.fillStyle = '#ff00e5aa';
+      ctx.fillRect(mx, my, PSIZE, PSIZE);
+      ctx.fillStyle = '#fff';
+      ctx.font = '10px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText(mp.name, mx + PSIZE/2, my - 6);
+    }
+  }
+
+  const p = Game.player;
+  const py = groundY - (p.y + 1) * CELL;
+  ctx.save();
+  ctx.translate(p.x + PSIZE/2, py + PSIZE/2);
+  ctx.rotate(p.rot);
+  ctx.fillStyle = '#00e5ff';
+  ctx.shadowColor = '#00e5ff';
+  ctx.shadowBlur = 20;
+  ctx.fillRect(-PSIZE/2, -PSIZE/2, PSIZE, PSIZE);
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(-PSIZE/2, -PSIZE/2, PSIZE, PSIZE);
+  ctx.restore();
+
+  ctx.restore();
+
+  // Прогресс-бар
+  const barW = W - 40;
+  const barY = H - 16;
+  ctx.fillStyle = '#22223a';
+  ctx.fillRect(20, barY, barW, 6);
+  ctx.fillStyle = lvlColor;
+  ctx.fillRect(20, barY, barW * (Game.progress/100), 6);
+}
+
+/* ============ СТАРТ ============ */
+if(session && users[currentKey()]){
+  openMenu();
+} else {
+  showScreen('reg');
+}
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
